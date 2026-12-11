@@ -2,28 +2,40 @@
 import random
 import bunker
 
-# --- ФИКСИРУЕМ SEED ДЛЯ ВОСПРОИЗВОДИМОСТИ ---
 random.seed(42)
 
-# ---------- СОСТОЯНИЕ ИГРЫ (глобальные переменные) ----------
+# ---------- СОСТОЯНИЕ ИГРЫ ----------
 current_room      = bunker.AIRLOCK
 battery           = 100
 health            = 100
 batteries         = 0
 has_note          = False
-power_on          = False
-code_entered      = False
 storage_batteries = 2
 command_note      = True
+# «power_on» и «code_entered» теперь хранятся в множестве bunker.active:
+#   "generator"  — питание включено
+#   "door"       — код введён
+
+
+def is_power_on():
+    return "generator" in bunker.active
+
+
+def is_code_entered():
+    return "door" in bunker.active
+
+
+def is_door_open():
+    return bunker.check_systems(bunker.active, ["generator", "door"])
 
 
 # ---------- ОТРИСОВКА ----------
 def draw_map():
     W = 16
     border = "+" + ("-" * W + "+") * 3
-    result = border + "\n"
+    rows = [border]
     for row in range(3):
-        result += "|"
+        line = "|"
         for col in range(3):
             room = bunker.room_at(col, row)
             if room is None:
@@ -32,27 +44,28 @@ def draw_map():
                 inner = ("[" + bunker.describe(room, short=True) + "]").center(W)
             else:
                 inner = bunker.describe(room, short=True).center(W)
-            result += inner + "|"
-        result += "\n" + border + "\n"
-    return result
+            line += inner + "|"
+        rows.append(line)
+        rows.append(border)
+    return "\n".join(rows)
 
 
 def room_items():
-    result = ""
+    items = []
     if current_room == bunker.STORAGE and storage_batteries > 0:
-        result += "батарейка, " * storage_batteries
+        items += ["батарейка"] * storage_batteries
     if current_room == bunker.COMMAND and command_note:
-        result += "записка, "
-    return result[:-2] if result else ""
+        items.append("записка")
+    return ", ".join(items)
 
 
 def inventory_string():
-    parts = ""
+    items = []
     if batteries > 0:
-        parts += "батарейка x" + str(batteries) + ", "
+        items.append("батарейка x" + str(batteries))
     if has_note:
-        parts += "записка, "
-    return parts[:-2] if parts else "пусто"
+        items.append("записка")
+    return ", ".join(items) if items else "пусто"
 
 
 def show_screen(message=""):
@@ -66,11 +79,11 @@ def show_screen(message=""):
         print("Предметы здесь: " + items)
 
     if current_room == bunker.EXIT:
-        status = "ОТКРЫТА" if (power_on and code_entered) else "ЗАКРЫТА"
+        status = "ОТКРЫТА" if is_door_open() else "ЗАКРЫТА"
         print("Статус гермодвери: " + status)
 
     print("-" * 60)
-    power_str = "ВКЛ" if power_on else "выкл"
+    power_str = "ВКЛ" if is_power_on() else "выкл"
     print(f"Питание: {power_str} | Фонарик: {battery}% | HP: {health} | Инвентарь: {inventory_string()}")
     print("-" * 60)
 
@@ -78,7 +91,7 @@ def show_screen(message=""):
         print(message)
         print("=" * 60)
 
-    print("Команды: help | look | go <комната> | take <предмет> | use <предмет> | code <число> | exit")
+    print("Команды: help | look | go <комната> | take <предмет> | use <предмет> | code <число> | systems | rooms | exit")
     print("=" * 60)
 
 
@@ -105,7 +118,7 @@ def handle_move(arg):
         return "Нельзя туда пройти."
 
     if new_room == bunker.EXIT:
-        if power_on and code_entered:
+        if is_door_open():
             return "WIN"
         return "Дверь заперта. Нужно включить питание и ввести код."
 
@@ -140,7 +153,7 @@ def handle_take(arg):
 
 
 def handle_use(arg):
-    global battery, batteries, power_on, health, storage_batteries
+    global battery, batteries, health, storage_batteries
     if arg == "батарейка":
         if batteries > 0:
             batteries -= 1
@@ -153,7 +166,7 @@ def handle_use(arg):
         return "У вас нет батарейки."
     if arg == "switch":
         if current_room == bunker.GENERATOR:
-            power_on = True
+            bunker.turn_on(bunker.active, "generator")
             return "Вы дёрнули рубильник. Питание включено!"
         return "Рубильник находится в генераторной."
     if arg == "записка":
@@ -173,14 +186,12 @@ def check_game_over():
 
 # ---------- ГЛАВНЫЙ ЦИКЛ ----------
 def run():
-    global code_entered
     show_screen("ЦЕЛЬ: Включите питание, узнайте код и выйдите из бункера.")
 
     while True:
         cmd = input("> ").strip().lower()
         if not cmd: continue
 
-        # Разделяем команду через partition (не используем списки)
         verb, _, arg = cmd.partition(" ")
         arg = arg.strip()
         msg = ""
@@ -195,15 +206,22 @@ def run():
         elif verb == "take": msg = handle_take(arg)
         elif verb == "use": msg = handle_use(arg)
         elif verb == "code":
-            if not arg.isdigit(): msg = "Ошибка: код должен состоять только из цифр!"
+            if not arg.isdigit():
+                msg = "Ошибка: код должен состоять только из цифр!"
             elif bunker.check_code(arg):
-                code_entered = True
+                bunker.turn_on(bunker.active, "door")
                 msg = "Код верный! Дверь разблокирована. Идите на exit."
-            else: msg = "Неверный код."
+            else:
+                msg = "Неверный код."
+        elif verb == "systems":
+            msg = "Системы: " + ", ".join(bunker.uppercase_systems())
+        elif verb == "rooms":
+            msg = "Доступные комнаты: " + ", ".join(bunker.filtered_rooms())
         elif verb == "exit":
             print("Вы вышли из игры. До встречи!")
             break
-        else: msg = "Некорректная команда. Введите help."
+        else:
+            msg = "Некорректная команда. Введите help."
 
         show_screen(msg)
 
