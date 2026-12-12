@@ -9,7 +9,7 @@ GENERATOR = "generator"
 COMMAND   = "command"
 EXIT      = "exit"
 
-SECRET_CODE = "1234"
+SECRET_CODE = "1234"                                                #__________________________________________________________________________#
 
 # ---------- СПИСКИ ----------
 rooms   = [AIRLOCK, LIVING, STORAGE, GENERATOR, COMMAND, EXIT]
@@ -34,7 +34,7 @@ descriptions = {
     EXIT:      "Гермодверь на поверхность.",
 }
 
-# Словарь переходов: (откуда, куда) -> новая комната
+# Словарь переходов: (откуда, куда) -> новая комната                #__________________________________________________________________________#
 transitions = {
     (AIRLOCK,  LIVING):    LIVING,
     (AIRLOCK,  EXIT):      EXIT,
@@ -62,7 +62,7 @@ grid = {
 active = set()          # включённые системы (например, "generator", "door")
 
 
-# ---------- ФУНКЦИИ ----------
+# ---------- ФУНКЦИИ ----------                                   #__________________________________________________________________________#
 def describe(room, short=False):
     """Возвращает описание комнаты. short=True — короткое имя."""
     if short:
@@ -80,13 +80,13 @@ def room_at(x, y):
     return grid.get((x, y))
 
 
-def turn_on(active_set, name):
+def turn_on(active_set, name):                                   #__________________________________________________________________________#
     """Включает систему (добавляет имя в множество active)."""
     active_set.add(name)
     return active_set
 
 
-def check_systems(active_set, needed):
+def check_systems(active_set, needed):                           #__________________________________________________________________________#
     """True, если все системы из списка needed включены."""
     return all(s in active_set for s in needed)
 
@@ -112,12 +112,12 @@ def show_help():
 
 
 # ---------- ГЕНЕРАТОРЫ СПИСКОВ ----------
-def uppercase_systems():
+def uppercase_systems():                                                    #__________________________________________________________________________#
     """Базовый генератор: все системы в верхнем регистре."""
     return [s.upper() for s in systems]
 
 
-def filtered_rooms():
+def filtered_rooms():                                                       #__________________________________________________________________________#
     """Генератор с простым условием: комнаты кроме командной и выхода."""
     return [r for r in rooms if r not in (COMMAND, EXIT)]
 

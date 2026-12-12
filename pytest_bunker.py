@@ -71,3 +71,10 @@ def test_move():
 def test_check_code():
     assert bunker.check_code("1234") is True
     assert bunker.check_code("0000") is False
+
+
+import main # Подключаем main.py
+
+def test_main_inventory():
+    main.batteries = -5 
+    assert main.inventory_string() == "пусто"  

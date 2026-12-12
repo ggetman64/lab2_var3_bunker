@@ -59,7 +59,7 @@ def room_items():
     return ", ".join(items)
 
 
-def inventory_string():
+def inventory_string():                                     #____________________________________________________________________#
     items = []
     if batteries > 0:
         items.append("батарейка x" + str(batteries))
