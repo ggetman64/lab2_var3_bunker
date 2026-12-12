@@ -34,7 +34,7 @@ descriptions = {
     EXIT:      "Гермодверь на поверхность.",
 }
 
-# Словарь переходов: (откуда, куда) -> новая комната                #__________________________________________________________________________#
+# Словарь переходов: (откуда, куда) -> новая комната
 transitions = {
     (AIRLOCK,  LIVING):    LIVING,
     (AIRLOCK,  EXIT):      EXIT,
@@ -86,7 +86,7 @@ def turn_on(active_set, name):                                   #______________
     return active_set
 
 
-def check_systems(active_set, needed):                           #__________________________________________________________________________#
+def check_systems(active_set, needed):
     """True, если все системы из списка needed включены."""
     return all(s in active_set for s in needed)
 
@@ -117,7 +117,7 @@ def uppercase_systems():                                                    #___
     return [s.upper() for s in systems]
 
 
-def filtered_rooms():                                                       #__________________________________________________________________________#
+def filtered_rooms():
     """Генератор с простым условием: комнаты кроме командной и выхода."""
     return [r for r in rooms if r not in (COMMAND, EXIT)]
 
