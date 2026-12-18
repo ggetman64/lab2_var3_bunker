@@ -1,6 +1,7 @@
-# Лабораторная 3: подземный бункер (функциональный стиль)
+# Лабораторная 3 + 5: подземный бункер (функциональный стиль)
 import random
 import bunker
+import storage
 
 random.seed(42)
 
@@ -12,9 +13,10 @@ batteries         = 0
 has_note          = False
 storage_batteries = 2
 command_note      = True
-# «power_on» и «code_entered» теперь хранятся в множестве bunker.active:
-#   "generator"  — питание включено
-#   "door"       — код введён
+event_log         = []          # журнал событий (для log / export)
+
+SAVE_PATH  = "save.json"
+LOG_PATH   = "log.csv"
 
 
 def is_power_on():
@@ -27,6 +29,38 @@ def is_code_entered():
 
 def is_door_open():
     return bunker.check_systems(bunker.active, ["generator", "door"])
+
+
+# ---------- СЕРИАЛИЗАЦИЯ СОСТОЯНИЯ ----------
+def get_state():
+    """Возвращает словарь состояния игры для сохранения в JSON."""
+    return {
+        "current_room": current_room,
+        "battery": battery,
+        "health": health,
+        "batteries": batteries,
+        "has_note": has_note,
+        "storage_batteries": storage_batteries,
+        "command_note": command_note,
+        "active": sorted(bunker.active),
+        "log": list(event_log),
+    }
+
+
+def set_state(state):
+    """Восстанавливает состояние игры из словаря."""
+    global current_room, battery, health, batteries
+    global has_note, storage_batteries, command_note, event_log
+    current_room      = state.get("current_room", bunker.AIRLOCK)
+    battery           = state.get("battery", 100)
+    health            = state.get("health", 100)
+    batteries         = state.get("batteries", 0)
+    has_note          = state.get("has_note", False)
+    storage_batteries = state.get("storage_batteries", 2)
+    command_note      = state.get("command_note", True)
+    bunker.active.clear()
+    bunker.active.update(state.get("active", []))
+    event_log = list(state.get("log", []))
 
 
 # ---------- ОТРИСОВКА ----------
@@ -59,12 +93,13 @@ def room_items():
     return ", ".join(items)
 
 
-def inventory_string():                                     #____________________________________________________________________#
-    items = []
-    if batteries > 0:
-        items.append("батарейка x" + str(batteries))
-    if has_note:
-        items.append("записка")
+def inventory_string():
+    """Список инвентаря через list comprehension."""
+    items = (
+        [f"батарейка x{batteries}"] if batteries > 0 else []
+    ) + (
+        ["записка"] if has_note else []
+    )
     return ", ".join(items) if items else "пусто"
 
 
@@ -91,7 +126,8 @@ def show_screen(message=""):
         print(message)
         print("=" * 60)
 
-    print("Команды: help | look | go <комната> | take <предмет> | use <предмет> | code <число> | systems | rooms | exit")
+    print("Команды: help | look | go <комната> | take <предмет> | use <предмет> "
+          "| code <число> | systems | rooms | save | load | log | export | exit")
     print("=" * 60)
 
 
@@ -177,10 +213,14 @@ def handle_use(arg):
 
 
 def check_game_over():
-    if battery >= 10: return False
-    if batteries > 0: return False
-    if current_room == bunker.STORAGE and storage_batteries > 0: return False
-    if current_room == bunker.EXIT: return False
+    if battery >= 10:
+        return False
+    if batteries > 0:
+        return False
+    if current_room == bunker.STORAGE and storage_batteries > 0:
+        return False
+    if current_room == bunker.EXIT:
+        return False
     return True
 
 
@@ -190,21 +230,26 @@ def run():
 
     while True:
         cmd = input("> ").strip().lower()
-        if not cmd: continue
+        if not cmd:
+            continue
 
         verb, _, arg = cmd.partition(" ")
         arg = arg.strip()
         msg = ""
 
-        if verb == "help": msg = bunker.show_help()
-        elif verb == "look": msg = "Вы осмотрелись. " + bunker.describe(current_room)
+        if verb == "help":
+            msg = bunker.show_help()
+        elif verb == "look":
+            msg = "Вы осмотрелись. " + bunker.describe(current_room)
         elif verb == "go":
             msg = handle_move(arg)
             if msg == "WIN":
                 show_screen("*** ПОБЕДА! Вы открыли гермодверь и вышли из бункера! ***")
                 break
-        elif verb == "take": msg = handle_take(arg)
-        elif verb == "use": msg = handle_use(arg)
+        elif verb == "take":
+            msg = handle_take(arg)
+        elif verb == "use":
+            msg = handle_use(arg)
         elif verb == "code":
             if not arg.isdigit():
                 msg = "Ошибка: код должен состоять только из цифр!"
@@ -217,11 +262,44 @@ def run():
             msg = "Системы: " + ", ".join(bunker.uppercase_systems())
         elif verb == "rooms":
             msg = "Доступные комнаты: " + ", ".join(bunker.filtered_rooms())
+
+        # --- НОВЫЕ КОМАНДЫ ЛР5 ---
+        elif verb == "save":
+            try:
+                storage.save_game(SAVE_PATH, get_state())
+                msg = f"Игра сохранена в {SAVE_PATH}."
+            except OSError as exc:
+                msg = f"Ошибка сохранения: {exc}"
+        elif verb == "load":
+            try:
+                set_state(storage.load_game(SAVE_PATH))
+                msg = f"Игра загружена из {SAVE_PATH}."
+            except (FileNotFoundError, ValueError, OSError) as exc:
+                msg = f"Ошибка загрузки: {exc}"
+        elif verb == "log":
+            if not event_log:
+                msg = "Журнал пуст."
+            else:
+                tail = event_log[-10:]
+                msg = "Последние события:\n" + "\n".join(f"  {i+1}. {e}" for i, e in enumerate(tail))
+        elif verb == "export":
+            try:
+                storage.save_log_csv(LOG_PATH, event_log)
+                msg = f"Журнал экспортирован в {LOG_PATH} ({len(event_log)} записей)."
+            except OSError as exc:
+                msg = f"Ошибка экспорта: {exc}"
+        # --- КОНЕЦ НОВЫХ КОМАНД ---
+
         elif verb == "exit":
             print("Вы вышли из игры. До встречи!")
             break
         else:
             msg = "Некорректная команда. Введите help."
+
+        # Пишем в журнал
+        event_log.append(f"> {cmd}")
+        if msg and msg != "WIN":
+            event_log.append(msg.splitlines()[0])
 
         show_screen(msg)
 

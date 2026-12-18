@@ -9,7 +9,7 @@ GENERATOR = "generator"
 COMMAND   = "command"
 EXIT      = "exit"
 
-SECRET_CODE = "1234"                                                #__________________________________________________________________________#
+SECRET_CODE = "1234"
 
 # ---------- СПИСКИ ----------
 rooms   = [AIRLOCK, LIVING, STORAGE, GENERATOR, COMMAND, EXIT]
@@ -59,10 +59,10 @@ grid = {
 }
 
 # ---------- МНОЖЕСТВО ----------
-active = set()          # включённые системы (например, "generator", "door")
+active = set()
 
 
-# ---------- ФУНКЦИИ ----------                                   #__________________________________________________________________________#
+# ---------- ФУНКЦИИ ----------
 def describe(room, short=False):
     """Возвращает описание комнаты. short=True — короткое имя."""
     if short:
@@ -80,7 +80,7 @@ def room_at(x, y):
     return grid.get((x, y))
 
 
-def turn_on(active_set, name):                                   #__________________________________________________________________________#
+def turn_on(active_set, name):
     """Включает систему (добавляет имя в множество active)."""
     active_set.add(name)
     return active_set
@@ -107,12 +107,16 @@ def show_help():
         "  code <число>   - ввести код\n"
         "  systems        - список систем (верхний регистр)\n"
         "  rooms          - список доступных комнат\n"
+        "  save           - сохранить игру (JSON)\n"
+        "  load           - загрузить игру (JSON)\n"
+        "  log            - показать последние события\n"
+        "  export         - экспортировать журнал в CSV\n"
         "  exit           - выйти из игры"
     )
 
 
 # ---------- ГЕНЕРАТОРЫ СПИСКОВ ----------
-def uppercase_systems():                                                    #__________________________________________________________________________#
+def uppercase_systems():
     """Базовый генератор: все системы в верхнем регистре."""
     return [s.upper() for s in systems]
 
@@ -132,10 +136,31 @@ def room_descriptions_upper():
     return [d.upper() for d in descriptions.values()]
 
 
+# --- Новые генераторы для ЛР5 ---
+def systems_status_list(active_set):
+    """Полное условие if-else: список строк вида 'GENERATOR: ВКЛ' / 'LIGHT: выкл'."""
+    return [f"{s.upper()}: {'ВКЛ' if s in active_set else 'выкл'}" for s in systems]
+
+
+def map_labels_short():
+    """Разная длина (равна rooms): короткие подписи для карты."""
+    return [short_names[r].upper() for r in rooms]
+
+
+def room_descriptions_with_len():
+    """Разная длина: описания с указанием длины строки."""
+    return [f"{d} [{len(d)}]" for d in descriptions.values()]
+
+
+def storage_rooms():
+    """Простое условие: комнаты, где могут лежать предметы."""
+    return [r for r in rooms if r in (STORAGE, COMMAND, GENERATOR)]
+
+
 # ---------- СЛУЧАЙНЫЕ СОБЫТИЯ ----------
 def random_event():
     r = random.random()
-    if r < 0.15: return "light"     # отключение света
-    if r < 0.30: return "medkit"    # находка аптечки
-    if r < 0.40: return "alarm"     # ложная тревога
+    if r < 0.15: return "light"
+    if r < 0.30: return "medkit"
+    if r < 0.40: return "alarm"
     return None
